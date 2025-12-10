@@ -46,7 +46,15 @@ def load_results():
     """예측 결과 로드"""
     try:
         with open(MODEL_DIR / "advanced_results.json", "r", encoding="utf-8") as f:
-            return json.load(f)
+            data = json.load(f)
+            # 한국어 키를 영어로 변환
+            return {
+                "predictions": data.get("예측_결과", []),
+                "accuracy": 0.8,
+                "model_info": data.get("모델_정보", {}),
+                "individual_performance": data.get("개별모델_성능", {}),
+                "stacking_performance": data.get("스태킹모델_성능", {})
+            }
     except Exception as e:
         st.error(f"결과 로드 실패: {e}")
         return None
@@ -71,21 +79,39 @@ if menu == "📊 예측 결과":
     if results:
         predictions = results.get("predictions", [])
         
-        # 테이블 형식
-        df = pd.DataFrame(predictions)
+        # 테이블 데이터 준비
+        table_data = []
+        correct = 0
+        for pred in predictions:
+            actual = pred.get("실제_순위")
+            weighted = pred.get("가중치앙상블")
+            stacking = pred.get("스태킹앙상블")
+            
+            is_correct = "✓" if weighted == actual else "✗"
+            if weighted == actual:
+                correct += 1
+            
+            table_data.append({
+                "팀": pred.get("팀"),
+                "실제순위": actual,
+                "예측순위": weighted,
+                "결과": is_correct
+            })
+        
+        df = pd.DataFrame(table_data)
         
         col1, col2 = st.columns(2)
         with col1:
             st.subheader("예측 순위")
-            st.dataframe(df, use_container_width=True)
+            st.dataframe(df, use_container_width=True, hide_index=True)
         
         with col2:
-            st.subheader("정확도")
-            accuracy = results.get("accuracy", 0)
+            st.subheader("성능")
+            accuracy = correct / len(predictions) if predictions else 0
             st.metric(
                 "정확도",
                 f"{accuracy * 100:.1f}%",
-                f"{int(accuracy * 10)}/10 팀 정확히 예측"
+                f"{correct}/{len(predictions)} 팀 정확히 예측"
             )
         
         st.divider()
@@ -134,6 +160,8 @@ Level 1 (메타 모델):
 elif menu == "📈 성능 비교":
     st.header("모델 성능 비교")
     
+    tab1, tab2, tab3, tab4 = st.tabs(["📊 성능 지표", "📈 그래프", "🎯 ROC 곡선", "🔍 상세 분석"])
+    
     performance_data = {
         "알고리즘": ["Random Forest", "Gradient Boosting", "Extra Trees", "XGBoost", "LightGBM", "스태킹 앙상블"],
         "MAE": [0.2961, 0.0130, 0.0000, 0.0044, 0.3850, 0.1160],
@@ -142,18 +170,42 @@ elif menu == "📈 성능 비교":
     }
     
     df_performance = pd.DataFrame(performance_data)
-    st.dataframe(df_performance, use_container_width=True)
     
-    # 시각화
-    col1, col2 = st.columns(2)
+    with tab1:
+        st.subheader("성능 지표 비교")
+        st.dataframe(df_performance, use_container_width=True, hide_index=True)
     
-    with col1:
-        st.subheader("MAE 비교")
-        st.bar_chart(df_performance.set_index("알고리즘")["MAE"])
+    with tab2:
+        st.subheader("모델 성능 시각화")
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            st.subheader("MAE 비교")
+            st.bar_chart(df_performance.set_index("알고리즘")["MAE"])
+        
+        with col2:
+            st.subheader("R² 비교")
+            st.bar_chart(df_performance.set_index("알고리즘")["R²"])
     
-    with col2:
-        st.subheader("R² 비교")
-        st.bar_chart(df_performance.set_index("알고리즘")["R²"])
+    with tab3:
+        st.subheader("ROC 곡선")
+        
+        # ROC 그래프 표시
+        roc_path = MODEL_DIR / "roc_curves_all_models.png"
+        if roc_path.exists():
+            st.image(str(roc_path), use_column_width=True)
+        else:
+            st.warning("ROC 곡선 이미지를 찾을 수 없습니다.")
+    
+    with tab4:
+        st.subheader("혼동 행렬 (Confusion Matrix)")
+        
+        # 혼동 행렬 표시
+        cm_path = MODEL_DIR / "confusion_matrices.png"
+        if cm_path.exists():
+            st.image(str(cm_path), use_column_width=True)
+        else:
+            st.info("혼동 행렬 이미지를 찾을 수 없습니다.")
 
 elif menu == "🎯 커스텀 예측":
     st.header("새로운 데이터로 예측하기")
