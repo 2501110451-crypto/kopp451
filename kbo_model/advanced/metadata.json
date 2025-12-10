@@ -1,0 +1,36 @@
+{
+  "feature_columns": [
+    "경기수",
+    "승수",
+    "무승부",
+    "패수",
+    "승률",
+    "타격",
+    "주루",
+    "수비",
+    "선발",
+    "구원",
+    "4월",
+    "5월",
+    "6월",
+    "7월",
+    "8월",
+    "9월",
+    "승패비",
+    "투수종합",
+    "공수종합",
+    "월별평균",
+    "월별추세"
+  ],
+  "model_types": [
+    "RF",
+    "GB",
+    "ET",
+    "XGB",
+    "LGBM"
+  ],
+  "ensemble_method": "weighted + stacking",
+  "xgboost_available": true,
+  "lightgbm_available": true,
+  "version": "3.0"
+}
